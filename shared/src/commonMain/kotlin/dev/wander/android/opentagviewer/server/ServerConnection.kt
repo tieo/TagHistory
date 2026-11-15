@@ -101,8 +101,10 @@ class ServerConnection(
             ?.let { ServerClient.WireJson.decodeFromString(OidcEndpoints.serializer(), it) }
             ?: throw OidcException("Not signed in to the sync server")
         val refreshToken = readRefreshToken() ?: throw expired("Not signed in to the sync server")
+        val serverUrl = (_state.value as? State.Connected)?.serverUrl
+            ?: throw OidcException("Not signed in to the sync server")
         val tokens = try {
-            oidc.refresh(endpoints, refreshToken)
+            oidc.refresh(endpoints, refreshToken, serverUrl)
         } catch (e: SignInExpiredException) {
             throw expired(e.message ?: "The sign-in expired")
         }

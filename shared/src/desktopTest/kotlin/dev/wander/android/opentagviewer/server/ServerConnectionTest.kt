@@ -73,12 +73,15 @@ class ServerConnectionTest {
                     assertEquals("S256", form["code_challenge_method"])
                     assertEquals("https://$SERVER_HOST/oauth2/callback", form["redirect_uri"])
                     assertEquals(setOf("offline_access", "authelia.bearer.authz"), form["scope"]!!.split(" ").toSet())
+                    // Authelia matches a bearer token to the paths under a resource asked for by name.
+                    assertEquals("https://$SERVER_HOST", form["resource"])
                     challenge = form["code_challenge"]
                     state = form["state"]
                     json("""{"request_uri":"urn:ietf:params:oauth:request_uri:abc","expires_in":90}""")
                 }
                 url.encodedPath == "/api/oidc/token" -> {
                     val form = form(request)
+                    assertEquals("https://$SERVER_HOST", form["resource"])
                     when (form["grant_type"]) {
                         "authorization_code" -> {
                             val verifier = form["code_verifier"]!!
