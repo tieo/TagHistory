@@ -96,6 +96,7 @@ class OidcClient(
                 append("response_mode", "form_post")
                 append("redirect_uri", redirectUri(serverUrl))
                 append("scope", SCOPES)
+                append("resource", resourceOf(serverUrl))
                 append("state", state)
                 append("code_challenge", base64Url(sha256(verifier.encodeToByteArray())))
                 append("code_challenge_method", "S256")
@@ -127,21 +128,34 @@ class OidcClient(
                 append("redirect_uri", redirectUri(pending.serverUrl))
                 append("client_id", CLIENT_ID)
                 append("code_verifier", pending.codeVerifier)
+                append("resource", resourceOf(pending.serverUrl))
             },
             previousRefresh = null,
         )
     }
 
     /** Trades [refreshToken] for new tokens; the provider rotates the refresh token. */
-    suspend fun refresh(endpoints: OidcEndpoints, refreshToken: String): OidcTokens = token(
+    suspend fun refresh(endpoints: OidcEndpoints, refreshToken: String, serverUrl: String): OidcTokens = token(
         endpoints,
         Parameters.build {
             append("grant_type", "refresh_token")
             append("refresh_token", refreshToken)
             append("client_id", CLIENT_ID)
+            append("resource", resourceOf(serverUrl))
         },
         previousRefresh = refreshToken,
     )
+
+    /**
+     * The sync server's origin, named as the token's resource (RFC 8707).
+     * The proxy accepts a bearer token for the paths under a resource the
+     * token was asked for by name; an audience the provider only implied
+     * matches nothing but its exact URL.
+     */
+    private fun resourceOf(serverUrl: String): String {
+        val url = Url(serverUrl)
+        return URLBuilder(protocol = url.protocol, host = url.host, port = url.port).buildString().trimEnd('/')
+    }
 
     private suspend fun token(endpoints: OidcEndpoints, form: Parameters, previousRefresh: String?): OidcTokens {
         val issuedAt = nowMs()
