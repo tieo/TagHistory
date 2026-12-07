@@ -214,10 +214,14 @@ class BeaconSyncOrchestrator(
             // Apple rejected the credentials. Nothing refreshes the
             // search-party token, so this holds until the user signs in again;
             // a retry would only repeat the key derivation and the request.
+            // The account is dropped so every client reads the user as signed
+            // out and shows its sign-in screen; a kept account made them report
+            // a session that could no longer fetch anything.
             if (e is AppleLoginException && e.kind == AppleLoginException.Kind.UNAUTHORIZED) {
+                authRepo.clearUser()
                 SyncLog.record(
                     SyncEvent.Kind.RUNG_FAIL,
-                    "Background sync: Apple rejected the credentials, not retrying until sign-in",
+                    "Background sync: Apple rejected the credentials, signed out until the next sign-in",
                 )
                 return finish(
                     SyncOutcome.SKIPPED,
