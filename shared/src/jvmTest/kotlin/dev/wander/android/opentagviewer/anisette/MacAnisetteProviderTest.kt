@@ -134,6 +134,15 @@ class MacAnisetteProviderTest {
     }
 
     @Test
+    fun the_client_info_names_the_os_the_way_apples_edge_accepts() {
+        // gsa.apple.com answers 503 to every request whose client info names
+        // the OS as "macOS;" and accepts "Mac OS X;" for the same release.
+        val info = MacAnisetteProvider.CLIENT_INFO
+        assertTrue("<Mac OS X;" in info, info)
+        assertTrue("macOS;" !in info, info)
+    }
+
+    @Test
     fun a_saved_machine_is_reused_without_registering_a_new_mac() = runTest {
         val storage = MemoryStorage()
         provider(storage, FakeApple(), mutableListOf()).getHeaders()
