@@ -134,6 +134,33 @@ class MacAnisetteProviderTest {
     }
 
     @Test
+    fun the_client_info_names_the_os_the_way_apples_edge_accepts() {
+        // gsa.apple.com answers 503 to every request whose client info names
+        // the OS as "macOS;" and accepts "Mac OS X;" for the same release.
+        val info = MacAnisetteProvider.CLIENT_INFO
+        assertTrue("<Mac OS X;" in info, info)
+        assertTrue("macOS;" !in info, info)
+    }
+
+    @Test
+    fun a_machine_saved_with_an_older_client_info_sends_the_current_one() = runTest {
+        // The client info is how the request names Apple's software, not part
+        // of the registered Mac: a machine saved before the string changed
+        // keeps its registration and sends today's string.
+        val storage = MemoryStorage()
+        provider(storage, FakeApple(), mutableListOf()).getHeaders()
+        val old = "<MacBookPro13,2> <macOS;13.1;22C65> <com.apple.AuthKit/1 (com.apple.akd/1.0)>"
+        storage.bytes = storage.bytes!!.decodeToString()
+            .replace(MacAnisetteProvider.CLIENT_INFO, old).encodeToByteArray()
+
+        val apple = FakeApple()
+        val again = provider(storage, apple, mutableListOf())
+
+        assertEquals(MacAnisetteProvider.CLIENT_INFO, again.machine().clientInfo)
+        assertEquals(emptyList(), apple.requests, "the saved registration must be kept")
+    }
+
+    @Test
     fun a_saved_machine_is_reused_without_registering_a_new_mac() = runTest {
         val storage = MemoryStorage()
         provider(storage, FakeApple(), mutableListOf()).getHeaders()

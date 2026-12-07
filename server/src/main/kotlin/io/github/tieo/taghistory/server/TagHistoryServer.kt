@@ -6,6 +6,7 @@ import io.github.tieo.taghistory.apple.account.AppleLoginService
 import io.github.tieo.taghistory.apple.anisette.AnisetteClient
 import io.github.tieo.taghistory.apple.findmy.FindMyAccessory
 import io.github.tieo.taghistory.apple.gsa.GsaClient
+import io.github.tieo.taghistory.apple.gsa.SignInProbe
 import io.github.tieo.taghistory.apple.http.HttpTransport
 import io.github.tieo.taghistory.apple.mobileme.MobileMeClient
 import io.github.tieo.taghistory.apple.reports.AppleReportsService
@@ -28,6 +29,7 @@ import io.github.tieo.taghistory.sync.BeaconSyncOrchestrator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -129,6 +131,7 @@ class TagHistoryServer(
 
     fun start(scope: CoroutineScope): Job {
         this.scope = scope
+        scope.launch { watchSignIn() }
         return scope.launch {
             while (isActive) {
                 val run = runCatching { runSync(SyncTrigger.WORKER) }
@@ -141,6 +144,27 @@ class TagHistoryServer(
                 val waitMinutes = if (retry) minOf(RETRY_MINUTES, syncIntervalMinutes) else syncIntervalMinutes
                 delay(waitMinutes * 60_000L)
             }
+        }
+    }
+
+    /**
+     * Apple's edge has started refusing header values it accepted before, and
+     * a refusal otherwise shows only when someone signs in, possibly weeks
+     * later. A refusal is logged as an error once per change, which the
+     * host's journal watcher passes on.
+     */
+    private suspend fun watchSignIn() {
+        val probe = SignInProbe(GsaClient(http, anisette))
+        var previous: SignInProbe.Result? = null
+        while (currentCoroutineContext().isActive) {
+            val result = probe.run()
+            val line = SignInProbe.changeLine(previous, result)
+                // The first round that gets through is logged too, so the
+                // journal shows the check runs at all.
+                ?: if (previous == null) "Apple sign-in server answers this client" else null
+            line?.let { if (result is SignInProbe.Result.Answered) log.info(it) else log.error(it) }
+            previous = result
+            delay(SIGN_IN_PROBE_HOURS * 3_600_000L)
         }
     }
 
@@ -297,5 +321,6 @@ class TagHistoryServer(
         const val KEY_INSTANCE = "instance_id"
         const val SYNC_RUNS_PAGE = 500L
         const val RETRY_MINUTES = 5
+        const val SIGN_IN_PROBE_HOURS = 6
     }
 }
