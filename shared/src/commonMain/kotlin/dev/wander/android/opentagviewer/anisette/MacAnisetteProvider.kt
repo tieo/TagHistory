@@ -132,7 +132,10 @@ class MacAnisetteProvider(
             runCatching { JSON.decodeFromString(MachineFile.serializer(), bytes.decodeToString()) }
                 .getOrNull()
                 ?.takeIf { it.version == MachineFile.VERSION }
-                ?.let { return it }
+                // The client info names Apple's software, not the registered
+                // Mac, and Apple's edge refuses strings it once accepted: a
+                // saved machine keeps its registration and sends today's.
+                ?.let { return it.copy(clientInfo = CLIENT_INFO) }
         }
         return mint().also { storage.write(JSON.encodeToString(MachineFile.serializer(), it).encodeToByteArray()) }
     }
@@ -195,7 +198,7 @@ class MacAnisetteProvider(
 
     companion object {
         const val LOOKUP_URL = "https://gsa.apple.com/grandslam/GsService2/lookup"
-        const val CLIENT_INFO = "<MacBookPro13,2> <macOS;13.1;22C65> <com.apple.AuthKit/1 (com.apple.akd/1.0)>"
+        const val CLIENT_INFO = "<MacBookPro13,2> <Mac OS X;13.1;22C65> <com.apple.AuthKit/1 (com.apple.akd/1.0)>"
 
         /** CFNetwork and Darwin of macOS 13.1 22C65, the release [CLIENT_INFO] names. */
         const val CFNETWORK_DARWIN = "CFNetwork/1404.0.5 Darwin/22.2.0"
