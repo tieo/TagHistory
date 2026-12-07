@@ -486,5 +486,9 @@ class BeaconSyncOrchestratorTest {
         val row = db.syncRunRecordQueries.recent(1).executeAsList().single()
         assertEquals("SKIPPED", row.outcome)
         kotlin.test.assertTrue(row.detail.orEmpty().contains("sign in", ignoreCase = true), row.detail)
+        // The rejected account reads as signed out, so every client that asks
+        // whether the user is signed in shows its sign-in screen instead of
+        // reporting a session that can no longer fetch anything.
+        kotlin.test.assertNull(authRepo.getUserAuth(), "a rejected account must read as signed out")
     }
 }
