@@ -132,7 +132,10 @@ class MacAnisetteProvider(
             runCatching { JSON.decodeFromString(MachineFile.serializer(), bytes.decodeToString()) }
                 .getOrNull()
                 ?.takeIf { it.version == MachineFile.VERSION }
-                ?.let { return it }
+                // The client info names Apple's software, not the registered
+                // Mac, and Apple's edge refuses strings it once accepted: a
+                // saved machine keeps its registration and sends today's.
+                ?.let { return it.copy(clientInfo = CLIENT_INFO) }
         }
         return mint().also { storage.write(JSON.encodeToString(MachineFile.serializer(), it).encodeToByteArray()) }
     }
