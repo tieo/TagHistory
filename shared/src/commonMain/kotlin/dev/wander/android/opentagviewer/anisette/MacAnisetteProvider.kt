@@ -195,7 +195,7 @@ class MacAnisetteProvider(
 
     companion object {
         const val LOOKUP_URL = "https://gsa.apple.com/grandslam/GsService2/lookup"
-        const val CLIENT_INFO = "<MacBookPro13,2> <macOS;13.1;22C65> <com.apple.AuthKit/1 (com.apple.akd/1.0)>"
+        const val CLIENT_INFO = "<MacBookPro13,2> <Mac OS X;13.1;22C65> <com.apple.AuthKit/1 (com.apple.akd/1.0)>"
 
         /** CFNetwork and Darwin of macOS 13.1 22C65, the release [CLIENT_INFO] names. */
         const val CFNETWORK_DARWIN = "CFNetwork/1404.0.5 Darwin/22.2.0"
