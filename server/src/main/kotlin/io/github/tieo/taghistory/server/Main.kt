@@ -14,6 +14,7 @@ import io.github.tieo.taghistory.apple.http.createPlatformHttpClient
 import io.github.tieo.taghistory.data.storage.SecureBlobStore
 import io.github.tieo.taghistory.db.DatabaseDriverFactory
 import io.github.tieo.taghistory.db.createDatabase
+import io.github.tieo.taghistory.sync.SyncLog
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
 import io.ktor.server.cio.CIO as ServerCIO
@@ -39,6 +40,14 @@ fun main(args: Array<String>) {
     System.setProperty("taghistory.ottjni.path", config.ottjniLibrary.absolutePath)
 
     config.dataDir.mkdirs()
+    if (ErrorReports.start(config.glitchtipDsnFile, release = null)) {
+        SyncLog.failureSink = { message, details -> ErrorReports.report(ErrorReports.Report(message, "server", details)) }
+    }
+    if (args.firstOrNull() == "report-test") {
+        ErrorReports.report(ErrorReports.Report("Test event: the server reaches GlitchTip", "server"))
+        io.sentry.Sentry.flush(10_000)
+        return
+    }
     val http = KtorHttpTransport(createPlatformHttpClient())
     val anisette = desktopAnisetteProvider(
         image = File(config.appleLibsDir, "CoreADI.x86_64"),

@@ -63,6 +63,9 @@ class ServerSyncController(
 
     fun syncNow() = act { exchangeNow() }
 
+    /** A client for the connected server, or null while there is none. */
+    fun client(): ServerClient? = connection.client()
+
     /** One exchange when a server is connected; returns a log line, or null without a server. */
     suspend fun exchangeIfConnected(): String? {
         val client = connection.client() ?: return null

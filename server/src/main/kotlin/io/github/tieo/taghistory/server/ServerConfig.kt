@@ -18,6 +18,8 @@ data class ServerConfig(
     val webDir: File?,
     /** Minutes between scheduled syncs. */
     val syncIntervalMinutes: Int,
+    /** GlitchTip DSN for error tracking, or null to keep failures in the journal. */
+    val glitchtipDsnFile: File? = null,
 ) {
     companion object {
         fun fromEnvironment(env: Map<String, String> = System.getenv()): ServerConfig {
@@ -31,6 +33,7 @@ data class ServerConfig(
                 appleLibsDir = File(required("TAGHISTORY_APPLE_LIBS")),
                 webDir = env["TAGHISTORY_WEB_DIR"]?.let(::File),
                 syncIntervalMinutes = env["TAGHISTORY_SYNC_INTERVAL_MINUTES"]?.toInt() ?: 30,
+                glitchtipDsnFile = env["TAGHISTORY_GLITCHTIP_DSN_FILE"]?.let(::File),
             )
         }
     }

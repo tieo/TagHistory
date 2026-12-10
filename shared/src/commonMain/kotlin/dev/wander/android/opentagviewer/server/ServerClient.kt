@@ -119,6 +119,10 @@ class ServerClient(
         return if (response.status.isSuccess()) response.body<ByteArray>() else null
     }
 
+    suspend fun reportFailure(failure: ClientFailure) {
+        http.post(url(ServerApi.CLIENT_FAILURE)) { jsonBody(failure) }.decode<Unit>()
+    }
+
     private fun url(path: String) = baseUrl + path
 
     private fun HttpStatusCode.isAuthRefusal() =

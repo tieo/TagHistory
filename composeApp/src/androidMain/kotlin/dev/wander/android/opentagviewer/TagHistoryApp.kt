@@ -4,9 +4,14 @@ import android.app.Application
 import android.os.Build
 import android.util.Log
 import io.github.tieo.taghistory.host.AndroidAppHost
+import io.github.tieo.taghistory.server.ClientFailureReporter
 import io.github.tieo.taghistory.sync.BeaconSyncWorker
 import io.github.tieo.taghistory.sync.SyncLog
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import org.maplibre.android.MapLibre
+import java.io.File
 
 class TagHistoryApp : Application() {
     /**
@@ -37,6 +42,7 @@ class TagHistoryApp : Application() {
         BeaconSyncWorker.orchestratorProvider = { host.createSyncOrchestrator() }
 
         val pkg = runCatching { packageManager.getPackageInfo(packageName, 0) }.getOrNull()
+        reportFailures(pkg?.versionName)
         Log.i(
             "TagHistory",
             "[SyncLog] env:" +
@@ -46,5 +52,30 @@ class TagHistoryApp : Application() {
                 " android=${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})" +
                 " abi=${Build.SUPPORTED_ABIS.firstOrNull() ?: "?"}",
         )
+    }
+
+    /**
+     * Failures go to the sync server's error tracking. A crash ends the
+     * process before anything can be sent, so it is written to a file and
+     * sent at the next start.
+     */
+    private fun reportFailures(appVersion: String?) {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val reporter = ClientFailureReporter("android", appVersion, { host.serverSync.client() }, scope)
+        reporter.install()
+        val crashFile = File(filesDir, CRASH_FILE)
+        runCatching { crashFile.readText() }.getOrNull()?.let { crash ->
+            crashFile.delete()
+            reporter.report(crash.substringBefore('\n'), mapOf("stack" to crash.substringAfter('\n')))
+        }
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, e ->
+            runCatching { crashFile.writeText("App crashed: ${e::class.java.name}: ${e.message}\n${e.stackTraceToString().take(8_000)}") }
+            previous?.uncaughtException(thread, e)
+        }
+    }
+
+    private companion object {
+        const val CRASH_FILE = "last-crash.txt"
     }
 }
