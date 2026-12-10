@@ -28,6 +28,7 @@ dependencies {
     implementation(libs.ktor.server.compression)
     implementation(libs.ktor.serialization.kotlinx.json)
     implementation(libs.slf4j.simple)
+    implementation(libs.sentry)
 
     testImplementation(kotlin("test-junit"))
     testImplementation(libs.kotlinx.coroutines.test.jvm)

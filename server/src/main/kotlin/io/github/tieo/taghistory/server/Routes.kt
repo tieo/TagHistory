@@ -47,12 +47,32 @@ fun Application.tagHistoryModule(server: TagHistoryServer, webDir: File?, emojiF
         }
         exception<Throwable> { call, e ->
             log.error("Request failed: ${call.request.local.uri}", e)
+            ErrorReports.report(
+                ErrorReports.Report("Request failed: ${call.request.local.uri}", "server", error = e),
+            )
             call.respond(HttpStatusCode.InternalServerError, ApiError(e.message ?: e::class.simpleName ?: "Error"))
         }
     }
 
     routing {
         get(ServerApi.STATUS) { call.respond(server.status()) }
+
+        post(ServerApi.CLIENT_FAILURE) {
+            val failure = call.receive<ClientFailure>()
+            log.info("Client failure from ${failure.platform} (x${failure.count}): ${failure.message}")
+            ErrorReports.report(
+                ErrorReports.Report(
+                    message = failure.message.take(ClientFailureReporter.MAX_MESSAGE),
+                    source = failure.platform.take(20),
+                    details = failure.details.entries.take(20).associate { it.key.take(100) to it.value.take(4_000) } +
+                        listOfNotNull(
+                            "count" to failure.count.toString(),
+                            failure.appVersion?.let { "appVersion" to it.take(100) },
+                        ),
+                ),
+            )
+            call.respond(HttpStatusCode.NoContent)
+        }
 
         post(ServerApi.LOGIN) {
             val body = call.receive<LoginRequest>()

@@ -33,6 +33,8 @@ object ServerApi {
     const val APP_REDIRECT = "io.github.tieo.taghistory:/oauth2redirect"
     /** `?text=` returns an emoji font covering exactly those characters. */
     const val EMOJI_FONT = "/api/emoji-font"
+    /** `POST` a [ClientFailure]: a client's failure, passed on to the server's error tracking. */
+    const val CLIENT_FAILURE = "/api/client-failure"
 
     /** `PUT` here with [BeaconOptionsDto] renames a beacon; `DELETE` removes it. */
     fun beacon(beaconId: String) = "$BEACONS/$beaconId"
@@ -196,3 +198,18 @@ data class GeocodeResult(val address: String?)
 
 @Serializable
 data class ApiError(val message: String)
+
+/**
+ * A failure a client logged, for the server to pass on to its error tracking,
+ * which the clients cannot reach themselves. [count] is how often the same
+ * message came up since the client last sent it.
+ */
+@Serializable
+data class ClientFailure(
+    /** `android` or `web`. */
+    val platform: String,
+    val message: String,
+    val details: Map<String, String> = emptyMap(),
+    val count: Int = 1,
+    val appVersion: String? = null,
+)

@@ -19,7 +19,10 @@ import dev.kilua.theme.ThemeManager
 import io.github.tieo.taghistory.data.storage.SettingsFactory
 import io.github.tieo.taghistory.db.DatabaseDriverFactory
 import io.github.tieo.taghistory.db.createDatabase
+import io.github.tieo.taghistory.server.ClientFailureReporter
 import io.github.tieo.taghistory.server.ServerClient
+import io.github.tieo.taghistory.sync.SyncEvent
+import io.github.tieo.taghistory.sync.SyncLog
 import io.github.tieo.taghistory.web.host.WebHost
 import io.github.tieo.taghistory.web.host.openLoginPage
 import io.github.tieo.taghistory.web.ui.BUTTON_PRIMARY
@@ -32,6 +35,7 @@ import io.github.tieo.taghistory.web.ui.historyPage
 import io.github.tieo.taghistory.web.ui.mapPage
 import io.github.tieo.taghistory.web.ui.textButton
 import kotlinx.browser.window
+import kotlinx.coroutines.MainScope
 
 /**
  * Browser entry. Opens the local database, asks the server it was served
@@ -60,6 +64,7 @@ class App : Application() {
                 } catch (e: Throwable) {
                     if (e is kotlinx.coroutines.CancellationException) throw e
                     error = e.message ?: e::class.simpleName
+                    SyncLog.record(SyncEvent.Kind.RUNG_FAIL, "Web app start failed: ${e::class.simpleName}: ${e.message}")
                 }
             }
             val h = host
@@ -118,6 +123,27 @@ class App : Application() {
 }
 
 fun main() {
+    reportFailures()
     ThemeManager.init(remember = false)
     startApplication(::App, null, TailwindcssModule, LucideModule)
 }
+
+/**
+ * Failures the app logs, and errors nothing in the page caught, go to the
+ * server it was served from, which passes them to its error tracking.
+ */
+private fun reportFailures() {
+    val server = ServerClient(window.location.origin)
+    val reporter = ClientFailureReporter("web", null, { server }, MainScope())
+    reporter.install()
+    onPageError { message, stack -> reporter.report(message, if (stack.isEmpty()) emptyMap() else mapOf("stack" to stack)) }
+}
+
+private fun onPageError(handler: (String, String) -> Unit): Unit = js(
+    """{
+    const text = (v) => String(v && v.message || v);
+    const stack = (v) => String(v && v.stack || '');
+    window.addEventListener('error', (e) => handler('Page error: ' + text(e.error || e.message), stack(e.error)));
+    window.addEventListener('unhandledrejection', (e) => handler('Unhandled rejection: ' + text(e.reason), stack(e.reason)));
+    }""",
+)

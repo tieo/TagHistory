@@ -135,7 +135,10 @@ class TagHistoryServer(
         return scope.launch {
             while (isActive) {
                 val run = runCatching { runSync(SyncTrigger.WORKER) }
-                    .onFailure { log.error("Scheduled sync crashed", it) }
+                    .onFailure {
+                        log.error("Scheduled sync crashed", it)
+                        ErrorReports.report(ErrorReports.Report("Scheduled sync crashed", "server", error = it))
+                    }
                     .getOrNull()
                 // A transient failure (network, Apple hiccup) retries sooner
                 // than the interval, so one bad minute does not leave a gap
@@ -162,7 +165,14 @@ class TagHistoryServer(
                 // The first round that gets through is logged too, so the
                 // journal shows the check runs at all.
                 ?: if (previous == null) "Apple sign-in server answers this client" else null
-            line?.let { if (result is SignInProbe.Result.Answered) log.info(it) else log.error(it) }
+            line?.let {
+                if (result is SignInProbe.Result.Answered) {
+                    log.info(it)
+                } else {
+                    log.error(it)
+                    ErrorReports.report(ErrorReports.Report(it, "server"))
+                }
+            }
             previous = result
             delay(SIGN_IN_PROBE_HOURS * 3_600_000L)
         }

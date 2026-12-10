@@ -25,6 +25,15 @@ object SyncLog {
     @Volatile
     var sink: (String) -> Unit = { println(it) }
 
+    /**
+     * Receives every [SyncEvent.Kind.RUNG_FAIL] record, so failures reach
+     * error tracking and not only the device log: the server sends them to
+     * GlitchTip, the clients send them to the server. A sink that throws
+     * never fails the code that logged.
+     */
+    @Volatile
+    var failureSink: ((message: String, details: Map<String, String>) -> Unit)? = null
+
     fun record(kind: SyncEvent.Kind, message: String, details: Map<String, String> = emptyMap()) {
         val detail = if (details.isEmpty()) {
             ""
@@ -32,5 +41,14 @@ object SyncLog {
             " " + details.entries.joinToString(" ") { "${it.key}=${it.value}" }
         }
         sink("[SyncLog] $kind: $message$detail")
+        if (kind == SyncEvent.Kind.RUNG_FAIL) {
+            failureSink?.let { report ->
+                try {
+                    report(message, details)
+                } catch (e: Throwable) {
+                    sink("[SyncLog] failure sink failed: ${e::class.simpleName}: ${e.message}")
+                }
+            }
+        }
     }
 }
