@@ -129,6 +129,9 @@ class TagHistoryServer(
     private val syncLock = Mutex()
     private lateinit var scope: CoroutineScope
 
+    /** Where the sync log's failures go; the scheduled rounds feed it their outcome. */
+    val syncFailures = SyncFailureGate()
+
     fun start(scope: CoroutineScope): Job {
         this.scope = scope
         scope.launch { watchSignIn() }
@@ -144,6 +147,7 @@ class TagHistoryServer(
                 // than the interval, so one bad minute does not leave a gap
                 // of a whole interval in the history.
                 val retry = run == null || run.outcome == SyncOutcome.RETRY.name
+                syncFailures.roundEnded(failed = retry)
                 val waitMinutes = if (retry) minOf(RETRY_MINUTES, syncIntervalMinutes) else syncIntervalMinutes
                 delay(waitMinutes * 60_000L)
             }

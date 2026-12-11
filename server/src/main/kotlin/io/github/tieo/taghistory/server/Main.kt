@@ -40,9 +40,7 @@ fun main(args: Array<String>) {
     System.setProperty("taghistory.ottjni.path", config.ottjniLibrary.absolutePath)
 
     config.dataDir.mkdirs()
-    if (ErrorReports.start(config.glitchtipDsnFile, release = null)) {
-        SyncLog.failureSink = { message, details -> ErrorReports.report(ErrorReports.Report(message, "server", details)) }
-    }
+    ErrorReports.start(config.glitchtipDsnFile, release = null)
     if (args.firstOrNull() == "report-test") {
         ErrorReports.report(ErrorReports.Report("Test event: the server reaches GlitchTip", "server"))
         io.sentry.Sentry.flush(10_000)
@@ -77,6 +75,7 @@ fun main(args: Array<String>) {
         geocoder = NominatimGeocoder(HttpClient(CIO)),
     )
 
+    SyncLog.failureSink = server.syncFailures::failure
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     server.start(scope)
     embeddedServer(ServerCIO, host = config.bindHost, port = config.port) {
