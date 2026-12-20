@@ -5,10 +5,9 @@ import kotlinx.coroutines.CancellationException
 
 /**
  * Sends the first step of a sign in, for an account that does not exist,
- * with exactly the headers a real sign in sends. Grand Slam answers that
- * with a plist saying the account is unknown; Apple's edge answers with an
- * error page when it refuses this client (a header it no longer accepts),
- * which would otherwise only show the next time someone signs in.
+ * with the same headers a real sign-in sends. Grand Slam answers with a
+ * plist saying the account is unknown. An HTTP error shows that the probe
+ * did not get a Grand Slam response.
  */
 class SignInProbe(private val gsa: GsaClient) {
 
@@ -16,7 +15,7 @@ class SignInProbe(private val gsa: GsaClient) {
         /** Grand Slam answered: a sign in gets through to Apple. */
         data object Answered : Result
 
-        /** Apple's edge refused the request before Grand Slam saw it. */
+        /** The probe received an unsuccessful HTTP response. */
         data class Refused(val detail: String) : Result
 
         /** The request did not get an answer at all (network, DNS, TLS). */
@@ -54,7 +53,7 @@ class SignInProbe(private val gsa: GsaClient) {
             if (previous != null && previous::class == current::class) return null
             return when (current) {
                 Result.Answered -> if (previous == null) null else "Apple sign-in server answers this client again"
-                is Result.Refused -> "Apple sign-in server refuses this client, sign in will fail: ${current.detail}"
+                is Result.Refused -> "Apple sign-in server refuses this client's probe: ${current.detail}"
                 is Result.Failed -> "Apple sign-in server unreachable: ${current.detail}"
             }
         }

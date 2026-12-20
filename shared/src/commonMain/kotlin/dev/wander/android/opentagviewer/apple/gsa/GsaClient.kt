@@ -6,6 +6,7 @@ import io.github.tieo.taghistory.apple.http.HttpTransport
 import io.github.tieo.taghistory.apple.plist.PlistValue
 import io.github.tieo.taghistory.apple.plist.XmlPlist
 import io.github.tieo.taghistory.apple.plist.anyToPlist
+import kotlinx.coroutines.delay
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 
@@ -64,7 +65,13 @@ class GsaClient(
             body = plistBody,
         )
 
-        val resp = http.execute(req)
+        var resp = http.execute(req)
+        // An init can be repeated before a challenge is used. Completion and
+        // token requests may already have taken effect when a gateway returns 503.
+        if (parameters["o"] == "init" && resp.statusCode == 503 && resp.header("Retry-After") == null) {
+            delay(2_000)
+            resp = http.execute(req)
+        }
         if (!resp.isOk()) {
             // Apple explains a refusal in the body. The message ends up on the
             // sign-in screen, so an HTML error page shrinks to its title.
