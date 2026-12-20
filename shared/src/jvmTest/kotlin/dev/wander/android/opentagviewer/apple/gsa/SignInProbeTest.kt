@@ -11,6 +11,7 @@ import io.github.tieo.taghistory.apple.plist.plistDictOf
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -18,10 +19,15 @@ import kotlin.test.assertTrue
 
 class SignInProbeTest {
 
-    private fun probe(answer: (HttpRequest) -> HttpResponse): Pair<SignInProbe, StubHttp> {
+    private fun client(answer: (HttpRequest) -> HttpResponse): Pair<GsaClient, StubHttp> {
         val http = StubHttp(mutableListOf({ _: HttpRequest -> true } to answer))
         val anisette = AnisetteClient(provider = FakeAnisetteProvider(), clockMillis = { 1714000000000 })
-        return SignInProbe(GsaClient(http, anisette)) to http
+        return GsaClient(http, anisette) to http
+    }
+
+    private fun probe(answer: (HttpRequest) -> HttpResponse): Pair<SignInProbe, StubHttp> {
+        val (gsa, http) = client(answer)
+        return SignInProbe(gsa) to http
     }
 
     private val edgeRefusal = HttpResponse(
@@ -44,9 +50,33 @@ class SignInProbeTest {
 
     @Test
     fun an_error_page_from_apples_edge_reads_as_refused() = runTest {
-        val (probe, _) = probe { edgeRefusal }
+        val (probe, http) = probe { edgeRefusal }
         val result = assertIs<SignInProbe.Result.Refused>(probe.run())
         assertTrue("503" in result.detail, result.detail)
+        assertEquals(2, http.received.size)
+    }
+
+    @Test
+    fun an_init_probe_recovers_from_one_503() = runTest {
+        val responses = listOf(edgeRefusal, unknownAccount).iterator()
+        val (probe, http) = probe { responses.next() }
+        assertEquals(SignInProbe.Result.Answered, probe.run())
+        assertEquals(2, http.received.size)
+        assertEquals(http.received[0], http.received[1])
+    }
+
+    @Test
+    fun an_init_probe_does_not_retry_before_retry_after() = runTest {
+        val (probe, http) = probe { HttpResponse(503, mapOf("Retry-After" to "120"), byteArrayOf()) }
+        assertIs<SignInProbe.Result.Refused>(probe.run())
+        assertEquals(1, http.received.size)
+    }
+
+    @Test
+    fun a_completion_request_is_not_replayed_after_503() = runTest {
+        val (gsa, http) = client { edgeRefusal }
+        assertFailsWith<GsaRequestException> { gsa.request(mapOf("o" to "complete")) }
+        assertEquals(1, http.received.size)
     }
 
     @Test
