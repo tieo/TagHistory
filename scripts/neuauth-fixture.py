@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Serve an inert NeuAuth test page through a private Neuland browser loopback."""
+"""Serve an inert NeuAuth test page through a private Neuland browser loopback.
+
+Open the printed URL in the "accounts" browser: "render" sends loopback
+requests through its SOCKS proxy, so the page does not load there.
+"""
 
 import argparse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -93,7 +97,7 @@ def main():
                     if url != f"http://127.0.0.1:{port}/{marker}":
                         raise SystemExit("Neuland namespace preflight failed")
                     print(url, flush=True)
-                    print("Press Enter to close the fixture and relay.", flush=True)
+                    print('Open it in the "accounts" browser. Press Enter to close the fixture and relay.', flush=True)
                     if select.select([sys.stdin], [], [], 600)[0]:
                         sys.stdin.readline()
                 finally:
