@@ -76,6 +76,8 @@ PRs are welcome. Things that would be great to have, with up-to-date status as o
 
 * [OpenTagViewer](https://github.com/parawanderer/OpenTagViewer) by Shane B. The original Java app this is based on.
 * [FindMy.py](https://github.com/malmeloo/FindMy.py) by malmeloo. The FindMy network library.
+* [os-findmy-e](https://github.com/sacca97/os-findmy-e) by sacca97. Runs Apple's CoreADI under emulation; `rust/adi-core` comes from it (MIT).
+* [Unicorn](https://github.com/unicorn-engine/unicorn). The CPU emulator that runs it (GPL-2.0).
 * [Material Icons](https://fonts.google.com/icons) by Google.
 * [MapLibre Android](https://github.com/maplibre/maplibre-gl-native) for map rendering.
 
